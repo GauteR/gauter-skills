@@ -25,7 +25,8 @@ If the tracking issue does not exist, create it. Before the plan is done, create
 3. PR sub-issues if plan is not done
 4. Follow-up issues
 5. Update bodies and GitHub relations
-6. Write issue links back into the plan
+6. Handoff comment on every synced issue
+7. Write issue links back into the plan
 
 ## Requirements
 
@@ -166,7 +167,7 @@ Omit empty sections. After create/reuse: run [Update body and relations](#update
 
 Applies to the tracking issue, each PR sub-issue, and each follow-up. The plan is the source of truth.
 
-"Do not overwrite the body" does **not** apply when generated content differs from the issue. The user does not need to ask for an update. "Sync quickly" and "the issue exists" are not exceptions. Do not comment on the issue instead of updating the body.
+"Do not overwrite the body" does **not** apply when generated content differs from the issue. The user does not need to ask for an update. "Sync quickly" and "the issue exists" are not exceptions. Do not comment on the issue instead of updating the body. The [handoff comment](#handoff-comment) is in addition to the body, not a replacement.
 
 1. Generate the body from the plan for **this** issue (tracking = the whole delivery; PR = that PR item; follow-up = that follow-up item). Include new decisions, scope, and relation text.
 2. Fetch `body`, `blockedBy`, `blocking` (and `parent` for sub-issues).
@@ -283,6 +284,56 @@ Title: short, concrete, same language and style as existing issues. Do not copy 
 
 After create/reuse: [Update body and relations](#update-body-and-relations). Existing follow-ups missing `blockedBy` toward the tracking issue must get `--add-blocked-by TRACKING`.
 
+## Handoff comment
+
+**Always.** Every issue the sync creates, reuses or updates (tracking issue, each PR sub-issue, each follow-up) gets exactly one handoff comment: a note for whoever picks the issue up next, who has not seen the plan or this conversation. "The body already says it", "sync quickly" and "the issue was only reused" are not exceptions. This is the one kind of comment gh-sync writes; decisions, scope and relations still go in the body, never only in a comment.
+
+Run it after [Update body and relations](#update-body-and-relations), once per issue, for the tracking issue last.
+
+Body, in the plan's language. The first line is a marker so a re-sync can find it:
+
+```markdown
+<!-- gh-sync:handoff -->
+## Handoff
+
+**State:** what is done and what is verified, and how (tests, a run by hand, nothing yet). Say plainly what was not checked.
+
+**Start:** the files, scripts, commands or config to open first. Paths and names only; no internal hostnames.
+
+**Check:** what to verify or watch out for.
+
+**Not decided:** open questions the next person must settle. Omit when there are none.
+
+**Done when:** the concrete condition that closes the issue.
+
+SIGNATURE
+```
+
+- Write it from the plan and from what is actually known. Do not invent paths, commands or results: if something was not read or run, say so (for example "I have not read X yet").
+- Tracking issue: the overall state, which follow-ups and PRs are open, and what closes the tracking issue.
+- Never include secrets, tokens, real personal data (use synthetic values) or internal hostnames. If a secret shows up in the material, flag it and say it should be rotated; do not copy it.
+- `SIGNATURE` is the output of the `signature` skill with `output_format=GitHub`, plus `basis` when the note has claims about how a system behaves (files and commit; no URLs). Do not add any other signature.
+
+Idempotent, with `gh` only:
+
+```bash
+gh issue view N --json comments
+```
+
+1. Find the comment whose `body` starts with `<!-- gh-sync:handoff -->`.
+2. None → `gh issue comment N --body "$(cat <<'EOF' … EOF)"`.
+3. One exists and trimmed body ≠ generated → edit it in place. The numeric id is the number after `issuecomment-` in the comment's `url`:
+
+```bash
+gh api --method PATCH "repos/{owner}/{repo}/issues/comments/COMMENT_ID" -f body="$(cat <<'EOF'
+…
+EOF
+)"
+```
+
+4. One exists and is the same → do nothing.
+5. Never post a second handoff on the same issue. If several carry the marker, edit the newest and tell the user.
+
 ## Write back into the plan
 
 After every issue is resolved, update **only** tracking, PR-plan links, and follow-ups. Keep YAML frontmatter. Do not rewrite decisions or other plan prose, and do not paste a foreign agent header unless it is already there.
@@ -310,7 +361,7 @@ Use URLs from `gh` (`url` field), not a hardcoded host. Preserve the plan's lang
 
 ## Idempotency
 
-A new run must not create duplicates. Reuse already linked issues. Do not comment on issues. Do not close issues. Body / `gh issue edit --body` only when content differs. Relation flags only for numbers that are missing or should be removed.
+A new run must not create duplicates. Reuse already linked issues. The only comment is the one [handoff comment](#handoff-comment) per issue, created once and edited in place. Do not close issues. Body / `gh issue edit --body` only when content differs. Relation flags only for numbers that are missing or should be removed.
 
 ## Report to the user
 
@@ -322,6 +373,7 @@ Short, in the conversation language:
 - Follow-up: existed / created / skipped (with reason) + links
 - Body updated: which `#N` (or none)
 - Relations: which `--add-blocked-by` / `--add-blocking` / remove ran (or none)
+- Handoff comments: per issue created / edited / unchanged + link
 - What was written back into the plan
 
 ## Common mistakes
@@ -332,7 +384,9 @@ Short, in the conversation language:
 | "The issue exists, do not rewrite the body" | Update the body when generated content differs |
 | "The user said sync quickly / don't waste time" | Relations and decision drift are part of the sync |
 | "B waits on A, set blocked-by on the PR" | PR sub-issues: `--parent` only |
-| "Leave a comment with the new decisions" | Update the body. Do not comment |
+| "Leave a comment with the new decisions" | Update the body. The comment is the handoff, not the decision record |
+| "The body already explains it, skip the handoff" | Every synced issue gets a handoff comment |
+| "Post a fresh handoff after this sync" | Edit the existing marked comment; never a second one |
 
 ## Examples
 

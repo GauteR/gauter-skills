@@ -87,9 +87,10 @@ Tracking `#78` exists. Follow-up `#79` exists. The plan has a new `## Decisions`
 2. Generated body differs → `gh issue edit 78 --body "$(cat <<'EOF' … EOF)"` (goal, decisions, scope, `## Blocked by` with `#70`)
 3. `#70` missing from `blockedBy.nodes` → `gh issue edit 78 --add-blocked-by 70`
 4. `gh issue view 79 --json body,blockedBy,blocking` — update body if the item changed; `--add-blocked-by 78` if the relation is missing
-5. Plan file: do not rewrite decision prose. Only tracking / PR / follow-up links if they were missing
+5. Handoff: `gh issue view N --json comments` on `#78` and `#79`. Marked comment exists and differs → edit it in place with `gh api --method PATCH …/issues/comments/ID`. Same → leave it. Missing → `gh issue comment N --body …`. Never a second handoff
+6. Plan file: do not rewrite decision prose. Only tracking / PR / follow-up links if they were missing
 
-Do not comment on `#78`. Do not skip because the user said the issue already exists.
+Do not put the new decisions in a comment: they go in the body. Do not skip because the user said the issue already exists.
 
 ## Ambiguous title search
 
